@@ -7,11 +7,12 @@
 /**
  * 高效求解：给定序列中所有不同 gcd(ai, aj) (i != j) 的个数
  * 
- * 算法思路（优化版）：
+ * 算法思路（容斥原理）：
  * 1. 统计每个数的出现次数 cnt[x]
  * 2. 计算每个 g 的倍数出现次数 mul[g] = Σ cnt[k*g]
- * 3. 使用容斥原理：如果 mul[g] >= 2，且不存在更大的 g' (g'是g的倍数) 使得 mul[g'] >= 2 且所有 g 的倍数的数的 gcd > g
- * 4. 从大到小枚举 g，用 DP 方式判断 g 是否为有效 gcd
+ * 3. 从大到小枚举 g，用容斥原理计算 GCD 恰好为 g 的对数：
+ *    pairs(g) = C(mul[g], 2) - Σ pairs(g')，其中 g' 是 g 的倍数且 g' > g
+ * 4. 若 pairs(g) > 0，则 g 是一个有效的不同 GCD 值
  * 
  * 时间复杂度：O(M log M)
  * 空间复杂度：O(M)
@@ -46,88 +47,23 @@ public:
             }
         }
 
-        // f[g] = 所有是 g 的倍数的数的 gcd 除以 g 后的值
-        // 如果 f[g] == 1，说明存在两个数的 gcd 恰好为 g
-        // 使用 DP：从大到小计算，f[g] = gcd(所有 cnt[k*g] > 0 的 k 值)
-        
         std::vector<int> result_gcds;
-        
-        // 对于每个 g，计算是否存在两个数的 gcd 恰好为 g
-        // 方法：计算所有 g 的倍数除以 g 后的 gcd
-        // 如果这个 gcd 为 1，则 g 是一个有效的 gcd 值
-        
-        for (int g = 1; g <= max_val; g++) {
+
+        std::vector<long long> pairs_with_gcd(max_val + 1, 0);
+
+        for (int g = max_val; g >= 1; g--) {
             if (mul[g] < 2) continue;
-            
-            // 计算所有 g 的倍数（在数组中出现的）除以 g 后的 gcd
-            int overall_gcd = 0;
-            int total_count = 0;
-            
-            for (int m = g; m <= max_val; m += g) {
-                if (cnt[m] > 0) {
-                    int k = m / g;
-                    // 如果同一个数出现多次，gcd(k, k) = k
-                    // 但我们需要的是不同位置的数
-                    if (cnt[m] >= 2) {
-                        // 同一个数出现两次，gcd = k
-                        overall_gcd = gcd(overall_gcd, k);
-                        total_count += cnt[m];
-                    } else {
-                        overall_gcd = gcd(overall_gcd, k);
-                        total_count += cnt[m];
-                    }
-                }
+
+            long long total = (long long)mul[g] * (mul[g] - 1) / 2;
+
+            long long sub = 0;
+            for (int m = 2 * g; m <= max_val; m += g) {
+                sub += pairs_with_gcd[m];
             }
-            
-            // 如果只有一种数（但出现多次），gcd 就是那个数除以 g
-            // 如果有多种数，gcd 是它们除以 g 后的 gcd
-            // 只有当 overall_gcd == 1 时，g 才是有效的 gcd
-            
-            // 特殊情况：如果某个数 m = g 出现了至少 2 次
-            // 那么 gcd(m, m) = m = g，所以 g 是有效的
-            if (cnt[g] >= 2) {
-                result_gcds.push_back(g);
-                continue;
-            }
-            
-            // 否则需要检查是否存在两个不同的数，它们的 gcd 恰好为 g
-            // 即：存在 m1, m2 (m1 != m2)，gcd(m1, m2) = g
-            // 等价于：gcd(m1/g, m2/g) = 1
-            
-            // 收集所有出现的 k = m/g
-            std::vector<int> ks;
-            for (int m = g; m <= max_val; m += g) {
-                if (cnt[m] > 0) {
-                    ks.push_back(m / g);
-                }
-            }
-            
-            if (ks.size() < 2 && cnt[g] < 2) continue;
-            
-            // 检查是否存在两个 k 互质
-            bool found = false;
-            
-            // 优化：如果 ks 中有 1，则一定存在互质对
-            for (int k : ks) {
-                if (k == 1 && mul[g] >= 2) {
-                    found = true;
-                    break;
-                }
-            }
-            
-            if (!found && ks.size() >= 2) {
-                // 检查所有 k 的 gcd 是否为 1
-                int g_all = 0;
-                for (int k : ks) {
-                    g_all = gcd(g_all, k);
-                    if (g_all == 1) {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            
-            if (found) {
+
+            pairs_with_gcd[g] = total - sub;
+
+            if (pairs_with_gcd[g] > 0) {
                 result_gcds.push_back(g);
             }
         }
